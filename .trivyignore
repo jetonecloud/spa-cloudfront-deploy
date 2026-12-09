@@ -1,3 +1,17 @@
 # Trivy misconfiguration findings that are deliberate in this repo.
 # Each entry must state why. An unexplained entry is not acceptable --
 # see CONTRIBUTING.md.
+
+# No WAF by default. A web ACL costs $5+/month plus rules for a site with
+# no server-side code behind it. Attach one with web_acl_arn.
+AVD-AWS-0011
+
+# Without domain_names the distribution uses the default *.cloudfront.net
+# certificate, where CloudFront does not let you raise the minimum TLS
+# version. With domain_names it is TLSv1.2_2021.
+AVD-AWS-0013
+
+# SSE-S3, not a customer-managed KMS key: origin access control needs a
+# key policy grant for KMS, a CMK adds $1/month and a KMS request per
+# cache miss, and the files are public at the edge anyway.
+AVD-AWS-0132

@@ -1,10 +1,7 @@
 data "aws_caller_identity" "current" {}
 
-data "aws_partition" "current" {}
-
 locals {
   account_id  = data.aws_caller_identity.current.account_id
-  partition   = data.aws_partition.current.partition
   bucket_name = coalesce(var.bucket_name, "${var.name}-site-${local.account_id}")
   has_domain  = length(var.domain_names) > 0
 
