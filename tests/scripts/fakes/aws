@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Fake aws CLI for the script tests. Logs every call to $FAKE_LOG with
+# each argument in brackets, so tests can assert exact arguments, and
+# answers the few calls deploy.sh makes. Unknown calls fail loudly.
+set -euo pipefail
+{
+  printf 'aws'
+  printf ' [%s]' "$@"
+  printf '\n'
+} >>"${FAKE_LOG:?}"
+
+case "$1 $2" in
+  "s3 sync") ;;
+  "cloudfront create-invalidation") echo "${FAKE_INVALIDATION_ID-I2J0EXAMPLE0001}" ;;
+  "cloudfront wait") ;;
+  *)
+    echo "fake aws: unexpected call: $*" >&2
+    exit 99
+    ;;
+esac

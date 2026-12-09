@@ -1,0 +1,83 @@
+---
+# Copy to .github/workflows/deploy.yml in your site's repository.
+#
+# Setup, once per repository:
+#   1. Add the repository to the deploy-role module's github_repositories
+#      and apply.
+#   2. Settings > Environments > New environment "production".
+#      - Deployment branches: Selected branches, main only.
+#      - Optional: required reviewers, if a person should approve deploys.
+#      - Variables (not secrets, none of these is sensitive):
+#          SITE_ROLE_ARN        = deploy-role's role_arn
+#          SITE_AWS_REGION      = the bucket's region
+#          SITE_BUCKET          = static-site's bucket_name
+#          SITE_DISTRIBUTION_ID = static-site's distribution_id
+#
+# Pin jetonecloud/spa-cloudfront-deploy to a commit SHA rather than @main
+# before you rely on it. The action gets AWS credentials.
+name: Deploy
+
+"on":
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Nothing by default; each job asks for what it needs.
+permissions: {}
+
+# One deploy at a time, and never cancel one halfway: a cancelled run
+# can leave new assets uploaded and old HTML live, which is harmless, but
+# the next run should finish the job, not race it.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  # The build has no AWS access and no id-token. Dependencies install and
+  # run here, away from the credentials.
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://www.example.com
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: dist/
+
+      - uses: jetonecloud/spa-cloudfront-deploy/actions/deploy@main
+        with:
+          role-arn: ${{ vars.SITE_ROLE_ARN }}
+          aws-region: ${{ vars.SITE_AWS_REGION }}
+          bucket: ${{ vars.SITE_BUCKET }}
+          distribution-id: ${{ vars.SITE_DISTRIBUTION_ID }}
+          source-dir: dist

@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars (which is git-ignored) and edit.
+
+region = "eu-west-1"
+name   = "web"
+
+# "spa" for React/Vue/Svelte/Angular builds, "static" for Hugo, Astro,
+# Jekyll, Eleventy or a Next.js static export.
+mode = "spa"
+
+# Leave empty to start on the *.cloudfront.net hostname.
+domain_names    = ["www.example.com", "example.com"]
+route53_zone_id = "Z0123456789ABCDEFGHIJ"
+
+github_repositories = ["acme/web"]
+
+# If the account already has the GitHub OIDC provider:
+# create_github_oidc_provider = false
+# github_oidc_provider_arn    = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"

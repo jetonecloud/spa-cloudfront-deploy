@@ -1,0 +1,79 @@
+---
+name: Deploy static site to S3 + CloudFront
+description: >-
+  Assume the deploy role through GitHub OIDC, upload a built site to its
+  S3 bucket with the right Cache-Control per file, and invalidate the
+  CloudFront distribution.
+
+inputs:
+  role-arn:
+    description: The deploy-role module's role_arn. The job must run in the environment the role trusts (default "production") and have id-token write.
+    required: true
+  aws-region:
+    description: Region of the site bucket.
+    required: true
+  bucket:
+    description: The static-site module's bucket_name.
+    required: true
+  distribution-id:
+    description: The static-site module's distribution_id.
+    required: true
+  source-dir:
+    description: The build output directory, relative to the workspace.
+    default: dist
+  asset-cache-control:
+    description: Cache-Control for every file not matched by revalidate-patterns. Only safe as immutable if those files have a content hash in their name.
+    default: "public, max-age=31536000, immutable"
+  html-cache-control:
+    description: Cache-Control for files matched by revalidate-patterns. Browsers revalidate every time; CloudFront keeps them until the next invalidation.
+    default: "public, max-age=0, s-maxage=86400, must-revalidate"
+  revalidate-patterns:
+    description: Space-separated aws s3 filter patterns for files without a content hash in their name.
+    default: "*.html sw.js service-worker.js manifest.json manifest.webmanifest site.webmanifest robots.txt sitemap.xml favicon.ico .well-known/*"
+  prune:
+    description: Delete objects that are not in this build. Off by default so open tabs can still load the previous build's chunks.
+    default: "false"
+  invalidation-paths:
+    description: Space-separated paths to invalidate. "/*" counts as one path toward the 1,000 free paths a month.
+    default: "/*"
+  wait:
+    description: Wait until the invalidation has completed (usually under a minute or two).
+    default: "true"
+  dry-run:
+    description: Show what would be uploaded and deleted, without changing anything or invalidating.
+    default: "false"
+  require-index:
+    description: Refuse to deploy a source-dir without index.html, which is usually the wrong directory.
+    default: "true"
+
+outputs:
+  invalidation-id:
+    description: ID of the CloudFront invalidation, empty on a dry run.
+    value: ${{ steps.deploy.outputs.invalidation-id }}
+
+runs:
+  using: composite
+  steps:
+    - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      with:
+        role-to-assume: ${{ inputs.role-arn }}
+        aws-region: ${{ inputs.aws-region }}
+        role-session-name: site-deploy-${{ github.run_id }}
+
+    # Every input reaches the shell through env, never by ${{ }}
+    # substitution into the script, so a crafted input cannot inject shell.
+    - id: deploy
+      shell: bash
+      env:
+        SOURCE_DIR: ${{ inputs.source-dir }}
+        BUCKET: ${{ inputs.bucket }}
+        DISTRIBUTION_ID: ${{ inputs.distribution-id }}
+        ASSET_CACHE_CONTROL: ${{ inputs.asset-cache-control }}
+        HTML_CACHE_CONTROL: ${{ inputs.html-cache-control }}
+        REVALIDATE_PATTERNS: ${{ inputs.revalidate-patterns }}
+        PRUNE: ${{ inputs.prune }}
+        INVALIDATION_PATHS: ${{ inputs.invalidation-paths }}
+        WAIT: ${{ inputs.wait }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        REQUIRE_INDEX: ${{ inputs.require-index }}
+      run: bash "${GITHUB_ACTION_PATH}/../../scripts/deploy.sh"
