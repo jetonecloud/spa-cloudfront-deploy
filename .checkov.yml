@@ -8,4 +8,32 @@ compact: true
 framework:
   - terraform
 
-skip-check: []
+skip-check:
+  # HSTS is sent (two years, override on). Checkov also wants
+  # includeSubDomains and preload; both are opt-in here because on an apex
+  # domain they force HTTPS on every subdomain you own, including ones this
+  # kit does not serve, and preload is hard to undo. See
+  # hsts_include_subdomains.
+  - CKV_AWS_259 # Ensure CloudFront response header policy enforces Strict Transport Security
+  # Origin failover needs a second bucket kept in sync in another region.
+  # S3 is designed for 99.99% availability and a static site can be
+  # redeployed anywhere from CI. See docs/limitations.md.
+  - CKV_AWS_310 # Ensure CloudFront distributions should have origin failover configured
+  - CKV_AWS_144 # Ensure that S3 bucket has cross-region replication enabled
+  # A public website is meant to be reachable from every country. Add a
+  # geo restriction yourself if you have a legal reason to.
+  - CKV_AWS_374 # Ensure AWS CloudFront web distribution has geo restriction enabled
+  # WAF is optional (web_acl_arn) because a web ACL costs $5+/month for a
+  # site that has no server-side code to attack. Which rules it carries is
+  # up to the ACL you attach.
+  - CKV2_AWS_47 # Ensure AWS CloudFront attached WAFv2 WebACL is configured with AMR for Log4j Vulnerability
+  # S3 server access logs would only show CloudFront's signed reads.
+  # Viewer traffic is logged at CloudFront (log_bucket_domain_name) and
+  # writes are in CloudTrail.
+  - CKV_AWS_18 # Ensure the S3 bucket has access logging enabled
+  # Nothing consumes bucket events; the deploy action is the only writer.
+  - CKV2_AWS_62 # Ensure S3 buckets should have event notifications enabled
+  # SSE-S3, not KMS: origin access control needs a key policy grant for
+  # KMS, a customer-managed key costs $1/month plus a KMS request per cache
+  # miss, and the files are public at the edge anyway.
+  - CKV_AWS_145 # Ensure that S3 buckets are encrypted with KMS by default

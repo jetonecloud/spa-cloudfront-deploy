@@ -31,9 +31,15 @@ fmt:
 fmt-check:
 	$(TF) fmt -check -recursive $(TF_DIR)
 
+# A module that declares configuration_aliases cannot be validated on its
+# own (there is no provider configuration to bind); `make test` and the
+# examples validate it instead.
 validate:
 	@set -e; for d in $(TF_DIR)/modules/*/ $(TF_DIR)/examples/*/; do \
 	  [ -f "$$d"versions.tf ] || continue; \
+	  if grep -q configuration_aliases "$$d"versions.tf; then \
+	    echo "== validate $$d: skipped (configuration_aliases; covered by test and examples)"; continue; \
+	  fi; \
 	  echo "== validate $$d"; \
 	  $(TF) -chdir="$$d" init -backend=false -no-color >/dev/null; \
 	  $(TF) -chdir="$$d" validate -no-color; \
@@ -50,7 +56,7 @@ test:
 
 # Node's built-in test runner; no npm install, no dependencies.
 test-functions:
-	@if [ -d tests/functions ]; then node --test tests/functions/; fi
+	node --test tests/functions/*.test.mjs
 
 test-scripts:
 	@set -e; for t in tests/scripts/test-*.sh; do \
